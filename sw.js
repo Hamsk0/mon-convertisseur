@@ -11,7 +11,7 @@
    augmentez simplement VERSION (v1 -> v2…).
    ========================================================================= */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const NOM_CACHE = 'mon-convertisseur-' + VERSION;
 
 // Chemins RELATIFS : fonctionne sous https://pseudo.github.io/mon-convertisseur/

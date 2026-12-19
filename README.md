@@ -50,11 +50,14 @@ Le choix est mémorisé sur l'appareil : le téléphone et l'ordinateur ont chac
 
 ## Sources des taux (gratuites, sans clé)
 
-- **Monnaies classiques** : [Frankfurter](https://frankfurter.dev/) (taux de la BCE). Secours : [open.er-api.com](https://open.er-api.com/).
-- **Cryptomonnaies** : [CoinGecko](https://www.coingecko.com/) (`/simple/price`). Secours : [CryptoCompare](https://min-api.cryptocompare.com/).
+- **Monnaies et cryptomonnaies** : [CoinGecko](https://www.coingecko.com/) (`/simple/price`), taux du marché.
+- **Secours des monnaies** : taux officiel de la BCE via [Frankfurter](https://frankfurter.dev/) (un taux par jour ouvré), puis [open.er-api.com](https://open.er-api.com/).
+- **Secours des cryptomonnaies** : [CoinPaprika](https://coinpaprika.com/).
 - **Franc CFA** : parité fixe officielle **1 EUR = 655,957 XOF**, écrite directement dans le code.
 
 Tout est converti en passant par l'euro. Si une source ne répond pas, l'appli garde les derniers taux connus et affiche par exemple « ⚠ Taux hors ligne du 19/12 à 14:05 ».
+
+La date affichée est celle **des taux eux-mêmes**, pas celle du téléchargement. Les taux sont indicatifs : une banque ou un service de transfert applique son propre taux et ses frais.
 
 ## Hors connexion
 

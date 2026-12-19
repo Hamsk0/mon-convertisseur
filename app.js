@@ -20,6 +20,9 @@ const DELAI_RESEAU = 10 * 1000;
 // Clés de stockage local (localStorage).
 const CLE_TAUX = 'mon-convertisseur.taux.v1';
 const CLE_SAISIE = 'mon-convertisseur.saisie.v1';
+// Marque des taux enregistrés par une ancienne version, sans date fiable.
+const DATE_INCONNUE = 1;
+
 const CLE_DEVISES = 'mon-convertisseur.devises.v1';
 
 // Il faut au moins deux devises pour convertir.
@@ -33,12 +36,12 @@ const DEVISES = [
   { code: 'XOF', symbole: 'F CFA', nom: 'Franc CFA (BCEAO)',      drapeau: '🌍',  libelleAria: 'francs CFA' },
   { code: 'USD', symbole: '$',     nom: 'Dollar des États-Unis',  drapeau: '🇺🇸', libelleAria: 'dollars des États-Unis' },
   { code: 'INR', symbole: '₹',     nom: 'Roupie indienne',        drapeau: '🇮🇳', libelleAria: 'roupies indiennes' },
-  { code: 'XMR', symbole: 'ɱ',     nom: 'Monero',                 logo: 'ɱ', classeLogo: 'xmr', crypto: true, idCoinGecko: 'monero',   libelleAria: 'Monero' },
+  { code: 'XMR', symbole: 'ɱ',     nom: 'Monero',                 logo: 'ɱ', classeLogo: 'xmr', crypto: true, idCoinGecko: 'monero', idCoinPaprika: 'xmr-monero',   libelleAria: 'Monero' },
   { code: 'CNY', symbole: '¥',     nom: 'Yuan renminbi chinois',  drapeau: '🇨🇳', libelleAria: 'yuans chinois' },
   { code: 'CHF', symbole: 'CHF',   nom: 'Franc suisse',           drapeau: '🇨🇭', libelleAria: 'francs suisses' },
-  { code: 'ETH', symbole: 'Ξ',     nom: 'Ethereum',               logo: 'Ξ', classeLogo: 'eth', crypto: true, idCoinGecko: 'ethereum', libelleAria: 'Ethereum' },
+  { code: 'ETH', symbole: 'Ξ',     nom: 'Ethereum',               logo: 'Ξ', classeLogo: 'eth', crypto: true, idCoinGecko: 'ethereum', idCoinPaprika: 'eth-ethereum', libelleAria: 'Ethereum' },
   { code: 'GBP', symbole: '£',     nom: 'Livre sterling',         drapeau: '🇬🇧', libelleAria: 'livres sterling' },
-  { code: 'BTC', symbole: '₿',     nom: 'Bitcoin',                logo: '₿', classeLogo: 'btc', crypto: true, idCoinGecko: 'bitcoin',  libelleAria: 'bitcoins' },
+  { code: 'BTC', symbole: '₿',     nom: 'Bitcoin',                logo: '₿', classeLogo: 'btc', crypto: true, idCoinGecko: 'bitcoin', idCoinPaprika: 'btc-bitcoin',  libelleAria: 'bitcoins' },
 ];
 
 const CODES_CLASSIQUES = ['USD', 'INR', 'CNY', 'CHF', 'GBP']; // fournis par les API de change
@@ -49,8 +52,12 @@ const CRYPTOS = DEVISES.filter((d) => d.crypto);
 // Taux connus (unités pour 1 EUR). L'EUR et le XOF sont toujours connus.
 let taux = { EUR: 1, XOF: XOF_PAR_EUR };
 
-// Date (en millisecondes) de la dernière réussite de chaque groupe de taux.
+// Date RÉELLE des taux de chaque groupe (en millisecondes), donnée par la
+// source : ce n'est pas l'heure du téléchargement.
 let horodatage = { classiques: null, cryptos: null };
+
+// Source de chaque groupe. jourSeul : la source donne un jour, sans heure (BCE).
+let origine = { classiques: null, cryptos: null };
 
 // Saisie en cours : devise de départ et texte tapé.
 let saisie = { code: 'EUR', texte: '1' };
@@ -65,6 +72,7 @@ let derniereTentative = 0;
 const elListe = document.getElementById('liste-devises');
 const elEtat = document.getElementById('etat');
 const elDerniereMaj = document.getElementById('derniere-maj');
+const elSources = document.getElementById('sources');
 const elBouton = document.getElementById('bouton-actualiser');
 const elTexteBouton = document.getElementById('texte-bouton');
 const elAnnonce = document.getElementById('annonce');
@@ -104,6 +112,12 @@ function chargerDonneesEnregistrees() {
       if (estTauxValide(valeur)) taux[code] = valeur;
     }
     horodatage = Object.assign(horodatage, donneesTaux.horodatage || {});
+    if (donneesTaux.origine) {
+      origine = Object.assign(origine, donneesTaux.origine);
+    } else if (horodatage.classiques) {
+      // Anciennes versions : seule l'heure du téléchargement était connue.
+      horodatage.classiques = DATE_INCONNUE;
+    }
   }
   // La parité du franc CFA est fixe : on la réimpose quoi qu'il arrive.
   taux.EUR = 1;
@@ -125,7 +139,7 @@ function chargerDonneesEnregistrees() {
 }
 
 function enregistrerTaux() {
-  ecrireStockage(CLE_TAUX, { taux, horodatage });
+  ecrireStockage(CLE_TAUX, { taux, horodatage, origine });
 }
 
 function enregistrerSaisie() {
@@ -558,54 +572,79 @@ function verifierTaux(resultat, codes) {
   return resultat;
 }
 
-/* Monnaies classiques : BCE via Frankfurter (nouvelle adresse, puis
-   l'ancienne), puis open.er-api.com en secours. */
-async function recupererTauxClassiques() {
-  const listeCodes = CODES_CLASSIQUES.join(',');
-  const sources = [
+/* Source principale : CoinGecko, taux du marché, en un seul appel.
+   L'API donne le prix des cryptos dans chaque monnaie. Le prix du bitcoin en
+   dollars divisé par son prix en euros donne le taux euro -> dollar. */
+async function recupererMarche() {
+  const ids = CRYPTOS.map((c) => c.idCoinGecko).join(',');
+  const monnaies = ['EUR', ...CODES_CLASSIQUES].join(',').toLowerCase();
+  const d = await telechargerJson('https://api.coingecko.com/api/v3/simple/price?ids=' + ids +
+    '&vs_currencies=' + monnaies + '&include_last_updated_at=true&precision=full');
+
+  const btc = d.bitcoin || {};
+  const classiques = {};
+  for (const code of CODES_CLASSIQUES) classiques[code] = btc[code.toLowerCase()] / btc.eur;
+  verifierTaux(classiques, CODES_CLASSIQUES);
+
+  const cryptos = {};
+  for (const c of CRYPTOS) cryptos[c.code] = 1 / (d[c.idCoinGecko] || {}).eur;
+  verifierTaux(cryptos, CRYPTOS.map((c) => c.code));
+
+  const dateDe = (ids) => dateValide(Math.min(...ids.map((id) => d[id].last_updated_at)) * 1000);
+  return {
+    classiques: { taux: classiques, source: 'CoinGecko', date: dateDe(['bitcoin']) },
+    cryptos: { taux: cryptos, source: 'CoinGecko', date: dateDe(CRYPTOS.map((c) => c.idCoinGecko)) },
+  };
+}
+
+function dateValide(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) throw new Error('Date des taux absente');
+  return ms;
+}
+
+/* Secours des monnaies : BCE via Frankfurter (taux officiel, un par jour
+   ouvré), puis open.er-api.com (un par jour). */
+async function secoursClassiques() {
+  return essayerDansLOrdre([
     async () => {
-      const d = await telechargerJson('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=' + listeCodes);
-      return verifierTaux(d.rates || {}, CODES_CLASSIQUES);
-    },
-    async () => {
-      const d = await telechargerJson('https://api.frankfurter.app/latest?from=EUR&to=' + listeCodes);
-      return verifierTaux(d.rates || {}, CODES_CLASSIQUES);
+      const d = await telechargerJson('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=' + CODES_CLASSIQUES.join(','));
+      return {
+        taux: choisirTaux(d.rates),
+        source: 'BCE',
+        // La BCE ne donne que le jour ; publication vers 16 h (heure de Paris).
+        date: dateValide(Date.parse(d.date + 'T15:00:00Z')),
+        jourSeul: true,
+      };
     },
     async () => {
       const d = await telechargerJson('https://open.er-api.com/v6/latest/EUR');
-      return verifierTaux(d.rates || {}, CODES_CLASSIQUES);
+      return {
+        taux: choisirTaux(d.rates),
+        source: 'open.er-api.com',
+        date: dateValide(d.time_last_update_unix * 1000),
+      };
     },
-  ];
-  return essayerDansLOrdre(sources);
+  ]);
 }
 
-/* Cryptos : CoinGecko, puis CryptoCompare en secours.
-   Les API donnent le prix d'1 crypto en EUR ; on stocke l'inverse
-   (quantité de crypto pour 1 EUR). */
-async function recupererTauxCryptos() {
-  const sources = [
-    async () => {
-      const ids = CRYPTOS.map((c) => c.idCoinGecko).join(',');
-      const d = await telechargerJson('https://api.coingecko.com/api/v3/simple/price?ids=' + ids + '&vs_currencies=eur');
-      const resultat = {};
-      for (const c of CRYPTOS) {
-        const prix = d[c.idCoinGecko] && d[c.idCoinGecko].eur;
-        if (estTauxValide(prix)) resultat[c.code] = 1 / prix;
-      }
-      return verifierTaux(resultat, CRYPTOS.map((c) => c.code));
-    },
-    async () => {
-      const codes = CRYPTOS.map((c) => c.code).join(',');
-      const d = await telechargerJson('https://min-api.cryptocompare.com/data/pricemulti?fsyms=' + codes + '&tsyms=EUR');
-      const resultat = {};
-      for (const c of CRYPTOS) {
-        const prix = d[c.code] && d[c.code].EUR;
-        if (estTauxValide(prix)) resultat[c.code] = 1 / prix;
-      }
-      return verifierTaux(resultat, CRYPTOS.map((c) => c.code));
-    },
-  ];
-  return essayerDansLOrdre(sources);
+/* Ne garde que les monnaies de l'appli (jamais le XOF : parité fixe). */
+function choisirTaux(rates) {
+  const resultat = {};
+  for (const code of CODES_CLASSIQUES) resultat[code] = (rates || {})[code];
+  return verifierTaux(resultat, CODES_CLASSIQUES);
+}
+
+/* Secours des cryptos : CoinPaprika (un appel par crypto). */
+async function secoursCryptos() {
+  const reponses = await Promise.all(CRYPTOS.map((c) =>
+    telechargerJson('https://api.coinpaprika.com/v1/tickers/' + c.idCoinPaprika + '?quotes=EUR')));
+  const resultat = {};
+  CRYPTOS.forEach((c, i) => { resultat[c.code] = 1 / reponses[i].quotes.EUR.price; });
+  return {
+    taux: verifierTaux(resultat, CRYPTOS.map((c) => c.code)),
+    source: 'CoinPaprika',
+    date: dateValide(Math.min(...reponses.map((r) => Date.parse(r.last_updated)))),
+  };
 }
 
 /* Essaie chaque source l'une après l'autre ; échoue si toutes échouent. */
@@ -621,6 +660,21 @@ async function essayerDansLOrdre(sources) {
   throw derniereErreur || new Error('Aucune source disponible');
 }
 
+function appliquerTaux(groupe, donnees) {
+  Object.assign(taux, donnees.taux);
+  horodatage[groupe] = donnees.date;
+  origine[groupe] = { source: donnees.source, jourSeul: !!donnees.jourSeul };
+}
+
+/* Un taux de secours plus ancien que le taux déjà connu n'est pas utilisé :
+   le taux du marché d'il y a une heure vaut mieux que le taux BCE de la veille. */
+function appliquerSecours(groupe, resultat) {
+  if (resultat.status !== 'fulfilled') return false;
+  if (horodatage[groupe] && resultat.value.date < horodatage[groupe]) return false;
+  appliquerTaux(groupe, resultat.value);
+  return true;
+}
+
 /* Actualise tous les taux. En cas d'échec, on garde les derniers taux connus. */
 async function actualiserTaux() {
   if (actualisationEnCours) return;
@@ -630,26 +684,15 @@ async function actualiserTaux() {
   elTexteBouton.textContent = 'Actualisation…';
   afficherEtat('Actualisation des taux en cours…', false);
 
-  const [classiques, cryptos] = await Promise.allSettled([
-    recupererTauxClassiques(),
-    recupererTauxCryptos(),
-  ]);
-
-  const maintenant = Date.now();
   const echecs = { classiques: false, cryptos: false };
-
-  if (classiques.status === 'fulfilled') {
-    Object.assign(taux, classiques.value);
-    horodatage.classiques = maintenant;
-  } else {
-    echecs.classiques = true;
-  }
-
-  if (cryptos.status === 'fulfilled') {
-    Object.assign(taux, cryptos.value);
-    horodatage.cryptos = maintenant;
-  } else {
-    echecs.cryptos = true;
+  try {
+    const marche = await recupererMarche();
+    appliquerTaux('classiques', marche.classiques);
+    appliquerTaux('cryptos', marche.cryptos);
+  } catch (e) {
+    const [classiques, cryptos] = await Promise.allSettled([secoursClassiques(), secoursCryptos()]);
+    echecs.classiques = !appliquerSecours('classiques', classiques);
+    echecs.cryptos = !appliquerSecours('cryptos', cryptos);
   }
 
   taux.EUR = 1;
@@ -657,7 +700,7 @@ async function actualiserTaux() {
   enregistrerTaux();
   recalculer();
   afficherDerniereMaj();
-  afficherBilan(echecs, true);
+  afficherBilan(echecs);
 
   elBouton.removeAttribute('aria-disabled');
   elTexteBouton.textContent = 'Actualiser';
@@ -678,43 +721,63 @@ function afficherEtat(message, visible = true) {
   elEtat.hidden = !visible;
 }
 
-/* Date affichée : la plus ancienne des deux séries de taux (affichage honnête). */
-function afficherDerniereMaj() {
-  const dates = [horodatage.classiques, horodatage.cryptos].filter(Boolean);
-  if (dates.length === 0) {
-    elDerniereMaj.textContent = 'Dernière mise à jour : jamais';
-    return;
-  }
-  elDerniereMaj.textContent = 'Dernière mise à jour : ' + formaterDateHeure(Math.min(...dates));
+/* Groupe dont les taux sont les plus anciens (null si aucun taux connu). */
+function groupeLePlusAncien() {
+  const groupes = ['classiques', 'cryptos'].filter((g) => horodatage[g]);
+  if (!groupes.length) return null;
+  return groupes.reduce((a, b) => (horodatage[b] < horodatage[a] ? b : a));
 }
 
-/* Message clair après une actualisation (ou au démarrage). */
-function afficherBilan(echecs, annoncerResultat) {
+/* « du 19/12 à 14:05 », ou « du 18/12 » si la source ne donne que le jour. */
+function dateDesTaux(groupe) {
+  const ms = horodatage[groupe];
+  if (ms === DATE_INCONNUE) return '(date inconnue)';
+  const texte = formaterDateCourte(ms);
+  return 'du ' + (origine[groupe] && origine[groupe].jourSeul ? texte.split(' ')[0] : texte);
+}
+
+/* Date affichée : celle des taux les plus anciens (affichage honnête). */
+function afficherDerniereMaj() {
+  const groupe = groupeLePlusAncien();
+  let texte = 'jamais';
+  if (groupe && horodatage[groupe] === DATE_INCONNUE) {
+    texte = 'date inconnue';
+  } else if (groupe) {
+    texte = formaterDateHeure(horodatage[groupe]);
+    if (origine[groupe] && origine[groupe].jourSeul) texte = texte.split(' ')[1];
+  }
+  elDerniereMaj.textContent = 'Dernière mise à jour : ' + texte;
+
+  const nom = (g) => (origine[g] ? origine[g].source : 'inconnue');
+  elSources.textContent = `Source des monnaies : ${nom('classiques')}. Source des cryptos : ${nom('cryptos')}.`;
+}
+
+/* Message clair après une actualisation. */
+function afficherBilan(echecs) {
   const messages = [];
+  const groupe = groupeLePlusAncien();
 
   if (echecs.classiques && echecs.cryptos) {
-    const dates = [horodatage.classiques, horodatage.cryptos].filter(Boolean);
-    messages.push(dates.length
-      ? '⚠ Taux hors ligne du ' + formaterDateCourte(Math.min(...dates)) + '.'
+    messages.push(groupe
+      ? `⚠ Taux hors ligne ${dateDesTaux(groupe)}.`
       : '⚠ Aucun taux disponible. Connectez-vous à Internet puis touchez « Actualiser ». Seule la conversion euro ↔ franc CFA fonctionne.');
-  } else if (echecs.classiques) {
-    messages.push(horodatage.classiques
-      ? '⚠ Taux des monnaies hors ligne du ' + formaterDateCourte(horodatage.classiques) + '.'
-      : '⚠ Taux des monnaies indisponibles. Vérifiez votre connexion.');
-  } else if (echecs.cryptos) {
-    messages.push(horodatage.cryptos
-      ? '⚠ Taux des cryptomonnaies hors ligne du ' + formaterDateCourte(horodatage.cryptos) + '.'
-      : '⚠ Taux des cryptomonnaies indisponibles. Vérifiez votre connexion.');
-  }
-
-  if (messages.length) {
-    afficherEtat(messages.join(' '));
   } else {
-    afficherEtat('');
-    if (annoncerResultat) {
-      annoncer('Taux mis à jour à ' + formaterDateHeure(Date.now()).slice(0, 5) + '.');
+    if (echecs.classiques) {
+      messages.push(horodatage.classiques
+        ? `⚠ Taux des monnaies hors ligne ${dateDesTaux('classiques')}.`
+        : '⚠ Taux des monnaies indisponibles. Vérifiez votre connexion.');
+    } else if (origine.classiques.source !== 'CoinGecko') {
+      messages.push(`⚠ Taux du marché indisponible. Monnaies au taux ${origine.classiques.source} ${dateDesTaux('classiques')}.`);
+    }
+    if (echecs.cryptos) {
+      messages.push(horodatage.cryptos
+        ? `⚠ Taux des cryptomonnaies hors ligne ${dateDesTaux('cryptos')}.`
+        : '⚠ Taux des cryptomonnaies indisponibles. Vérifiez votre connexion.');
     }
   }
+
+  afficherEtat(messages.join(' '));
+  if (!messages.length) annoncer('Taux actualisés.');
 }
 
 /* =========================================================================
