@@ -1,0 +1,262 @@
+/* =========================================================================
+   Mon Convertisseur — feuille de style
+   Priorité : lisibilité. Thème sombre à fort contraste.
+   Toutes les tailles sont en rem pour respecter la taille de police
+   choisie dans les réglages du téléphone.
+   ========================================================================= */
+
+:root {
+  --fond: #000000;          /* fond noir */
+  --fond-ligne: #111111;    /* fond d'une ligne */
+  --fond-champ: #1c1c1c;    /* fond d'un champ de saisie */
+  --texte: #ffffff;         /* texte principal : contraste 21:1 */
+  --texte-doux: #e6e6e6;    /* texte secondaire : contraste > 16:1 */
+  --bordure: #9a9a9a;       /* bordures : contraste > 7:1 sur le noir */
+  --accent: #ffd400;        /* jaune vif : ligne active, bouton */
+  --alerte-fond: #3a2a00;   /* fond du message d'alerte */
+}
+
+* { box-sizing: border-box; }
+
+html {
+  /* On ne fixe PAS de taille en px : on garde celle du téléphone */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 42rem;
+  padding: 0.75rem 0.75rem calc(1.5rem + env(safe-area-inset-bottom));
+  background: var(--fond);
+  color: var(--texte);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+/* ---------- Lien d'évitement et texte réservé aux lecteurs d'écran ---------- */
+.visuellement-cache {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.lien-evitement {
+  position: absolute;
+  left: -999rem;
+}
+.lien-evitement:focus {
+  position: static;
+  display: block;
+  padding: 1rem;
+  background: var(--accent);
+  color: #000;
+  font-weight: 700;
+}
+
+/* ---------- En-tête ---------- */
+.entete h1 {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+.consigne {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--texte-doux);
+  font-size: 1.125rem;
+}
+
+/* ---------- Message d'état (hors ligne, erreur, chargement) ---------- */
+.etat {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 0.1875rem solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--alerte-fond);
+  color: var(--texte);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.etat[hidden] { display: none; }
+
+/* ---------- Liste des devises ---------- */
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ligne {
+  margin: 0 0 0.625rem;
+  padding: 0.625rem 0.75rem 0.75rem;
+  min-height: 3.5rem;               /* zone tactile >= 56 px */
+  border: 0.125rem solid var(--bordure);
+  border-radius: 0.75rem;
+  background: var(--fond-ligne);
+  cursor: pointer;
+}
+
+/* Ligne en cours de saisie : bordure épaisse jaune vif
+   + texte "En saisie" (l'information n'est pas donnée que par la couleur) */
+.ligne.active {
+  border: 0.3125rem solid var(--accent);
+  padding: 0.4375rem 0.5625rem 0.5625rem;  /* compense la bordure plus épaisse */
+  background: #161300;
+}
+
+.ligne-label {
+  display: block;
+  cursor: pointer;
+}
+
+.ligne-entete {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Drapeau (emoji) ou logo de cryptomonnaie */
+.embleme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1.75rem;
+  line-height: 1;
+  flex: none;
+}
+.embleme.crypto {
+  border-radius: 50%;
+  color: #000;
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+.embleme.btc { background: #f7931a; }
+.embleme.eth { background: #9fb0ff; }
+.embleme.xmr { background: #ff7a1a; }
+
+.code {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.symbole {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--texte-doux);
+}
+
+/* Étiquette "En saisie", visible seulement sur la ligne active */
+.indicateur {
+  display: none;
+  margin-left: auto;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--accent);
+  color: #000;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.ligne.active .indicateur { display: inline-block; }
+
+.nom {
+  display: block;
+  margin: 0.125rem 0 0.375rem;
+  color: var(--texte-doux);
+  font-size: 1.125rem;
+}
+
+/* Champ du montant : très gros chiffres */
+.montant {
+  display: block;
+  width: 100%;
+  min-height: 3.5rem;               /* zone tactile >= 56 px */
+  padding: 0.25rem 0.75rem;
+  border: 0.125rem solid var(--bordure);
+  border-radius: 0.5rem;
+  background: var(--fond-champ);
+  color: var(--texte);
+  font: inherit;
+  font-size: 2.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  caret-color: var(--accent);
+}
+.montant::placeholder {
+  color: #cfcfcf;
+  font-size: 1.25rem;
+  font-weight: 400;
+  opacity: 1;
+}
+.ligne.active .montant {
+  border-color: var(--accent);
+}
+.montant:focus {
+  outline: 0.1875rem solid var(--accent);
+  outline-offset: 0.125rem;
+}
+
+/* ---------- Pied de page : mise à jour + bouton ---------- */
+.pied {
+  margin-top: 1rem;
+}
+.derniere-maj {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+.bouton-actualiser {
+  display: block;
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.75rem 1rem;
+  border: 0.1875rem solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--accent);
+  color: #000;
+  font: inherit;
+  font-size: 1.625rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.bouton-actualiser:focus-visible {
+  outline: 0.25rem solid var(--texte);
+  outline-offset: 0.25rem;
+}
+.bouton-actualiser[aria-disabled="true"] {
+  background: #444;
+  border-color: #444;
+  color: var(--texte);
+}
+.sources {
+  margin: 1rem 0 0;
+  color: var(--texte-doux);
+  font-size: 1rem;
+  text-align: center;
+}
+
+/* ---------- Mode « contraste élevé » du système (Windows…) ----------
+   Le système impose ses propres couleurs : on utilise sa couleur de
+   surbrillance pour que la ligne active reste repérable. */
+@media (forced-colors: active) {
+  .ligne.active,
+  .ligne.active .montant {
+    border-color: Highlight;
+  }
+  .indicateur {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .embleme.crypto {
+    forced-color-adjust: none;
+  }
+}

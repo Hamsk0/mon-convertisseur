@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Pas de "user-scalable=no" : le zoom doit toujours rester possible -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mon Convertisseur</title>
+  <meta name="description" content="Convertisseur de devises et de cryptomonnaies, lisible et sans publicité.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Chemins RELATIFS uniquement (GitHub Pages sert le site sous /nom-du-depot/) -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="lien-evitement" href="#liste-devises">Aller à la liste des devises</a>
+
+  <header class="entete">
+    <h1>Mon Convertisseur</h1>
+    <p class="consigne">Touchez une ligne, puis tapez un montant.</p>
+  </header>
+
+  <!-- Message d'état (hors ligne, actualisation…) : lu automatiquement par TalkBack -->
+  <p id="etat" class="etat" role="status" aria-live="polite" hidden></p>
+
+  <main>
+    <!-- La liste des devises est construite par app.js -->
+    <ul id="liste-devises" class="liste" aria-label="Devises"></ul>
+  </main>
+
+  <footer class="pied">
+    <p id="derniere-maj" class="derniere-maj">Dernière mise à jour : —</p>
+    <button id="bouton-actualiser" class="bouton-actualiser" type="button">
+      <span aria-hidden="true">⟳</span> <span id="texte-bouton">Actualiser</span>
+    </button>
+    <p class="sources">Sources : BCE (Frankfurter), CoinGecko. Franc CFA : parité fixe 1 € = 655,957 F CFA.</p>
+  </footer>
+
+  <!-- Zone invisible pour les annonces au lecteur d'écran -->
+  <div id="annonce" class="visuellement-cache" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
