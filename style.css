@@ -18,6 +18,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html {
   /* On ne fixe PAS de taille en px : on garde celle du téléphone */
   -webkit-text-size-adjust: 100%;
@@ -68,6 +70,79 @@ body {
   margin: 0.25rem 0 0.75rem;
   color: var(--texte-doux);
   font-size: 1.125rem;
+}
+
+/* ---------- Onglets ---------- */
+.onglets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.75rem;
+}
+.onglet {
+  flex: 1 1 auto;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 0.1875rem solid var(--bordure);
+  border-radius: 0.75rem;
+  background: var(--fond-ligne);
+  color: var(--texte);
+  font: inherit;
+  font-size: 1.375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Onglet ouvert : fond plein ET texte souligné (pas seulement la couleur) */
+.onglet[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #000;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 0.1875rem;
+  text-underline-offset: 0.3rem;
+}
+
+/* ---------- Écran « Mes devises » ---------- */
+h2 {
+  margin: 1.25rem 0 0.625rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.choix { cursor: default; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.bouton-choix {
+  flex: 1 1 auto;
+  min-height: 3.5rem;               /* zone tactile >= 56 px */
+  padding: 0.5rem 0.75rem;
+  border: 0.125rem solid var(--texte);
+  border-radius: 0.5rem;
+  background: var(--fond-champ);
+  color: var(--texte);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bouton-large {
+  display: block;
+  width: 100%;
+}
+/* Bouton sans effet : bordure en pointillés */
+.bouton-choix[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--bordure);
+  color: #c4c4c4;
+  font-weight: 400;
+}
+.onglet:focus-visible,
+.bouton-choix:focus-visible {
+  outline: 0.25rem solid var(--texte);
+  outline-offset: 0.1875rem;
 }
 
 /* ---------- Message d'état (hors ligne, erreur, chargement) ---------- */
@@ -244,18 +319,11 @@ body {
 }
 
 /* ---------- Mode « contraste élevé » du système (Windows…) ----------
-   Le système impose ses propres couleurs : on utilise sa couleur de
-   surbrillance pour que la ligne active reste repérable. */
+   Le système impose ses propres couleurs, parfois peu lisibles pour la
+   surbrillance : on garde notre jaune sur noir pour les éléments actifs. */
 @media (forced-colors: active) {
   .ligne.active,
-  .ligne.active .montant {
-    border-color: Highlight;
-  }
-  .indicateur {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-  }
+  .onglet[aria-selected="true"],
   .embleme.crypto {
     forced-color-adjust: none;
   }

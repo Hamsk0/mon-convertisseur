@@ -29,6 +29,16 @@ C'est une application web installable (PWA) : on l'ouvre dans Chrome, puis on l'
 4. L'appli se souvient de la dernière devise et du dernier montant saisis.
 5. Les taux s'actualisent au lancement puis toutes les 5 minutes. Le gros bouton **« Actualiser »** en bas force une actualisation.
 
+### Choisir ses devises
+
+L'onglet **« Mes devises »** permet de n'afficher que les devises utiles (2 au minimum) :
+
+- **Retirer** / **Ajouter** une devise (une devise ajoutée se place à la fin) ;
+- **Monter** / **Descendre** pour choisir l'ordre ;
+- **Tout ajouter** pour retrouver les 10 devises.
+
+Le choix est mémorisé sur l'appareil : le téléphone et l'ordinateur ont chacun leur liste.
+
 ## Accessibilité
 
 - Thème sombre à fort contraste (texte blanc sur fond noir).

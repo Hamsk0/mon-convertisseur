@@ -11,7 +11,7 @@
    augmentez simplement VERSION (v1 -> v2…).
    ========================================================================= */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const NOM_CACHE = 'mon-convertisseur-' + VERSION;
 
 // Chemins RELATIFS : fonctionne sous https://pseudo.github.io/mon-convertisseur/
@@ -31,7 +31,10 @@ const FICHIERS_APPLI = [
 self.addEventListener('install', (evenement) => {
   evenement.waitUntil(
     caches.open(NOM_CACHE)
-      .then((cache) => cache.addAll(FICHIERS_APPLI))
+      .then((cache) => cache.addAll(
+        // « reload » : ignore le cache du navigateur pour avoir les fichiers à jour
+        FICHIERS_APPLI.map((f) => new Request(f, { cache: 'reload' }))
+      ))
       .then(() => self.skipWaiting())
   );
 });

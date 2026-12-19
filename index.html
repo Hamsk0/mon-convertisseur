@@ -16,28 +16,51 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <a class="lien-evitement" href="#liste-devises">Aller à la liste des devises</a>
+  <a class="lien-evitement" href="#onglet-convertir">Aller au contenu</a>
 
   <header class="entete">
     <h1>Mon Convertisseur</h1>
-    <p class="consigne">Touchez une ligne, puis tapez un montant.</p>
   </header>
+
+  <!-- Deux onglets : la conversion et le choix des devises -->
+  <div class="onglets" role="tablist" aria-label="Écrans de l'appli">
+    <button id="onglet-convertir" class="onglet" type="button" role="tab"
+            aria-selected="true" aria-controls="panneau-convertir">Convertir</button>
+    <button id="onglet-devises" class="onglet" type="button" role="tab"
+            aria-selected="false" aria-controls="panneau-devises">Mes devises</button>
+  </div>
 
   <!-- Message d'état (hors ligne, actualisation…) : lu automatiquement par TalkBack -->
   <p id="etat" class="etat" role="status" aria-live="polite" hidden></p>
 
   <main>
+  <section id="panneau-convertir" role="tabpanel" aria-labelledby="onglet-convertir">
+    <p class="consigne">Touchez une ligne, puis tapez un montant.</p>
+
     <!-- La liste des devises est construite par app.js -->
     <ul id="liste-devises" class="liste" aria-label="Devises"></ul>
-  </main>
 
-  <footer class="pied">
+  <div class="pied">
     <p id="derniere-maj" class="derniere-maj">Dernière mise à jour : —</p>
     <button id="bouton-actualiser" class="bouton-actualiser" type="button">
       <span aria-hidden="true">⟳</span> <span id="texte-bouton">Actualiser</span>
     </button>
     <p class="sources">Sources : BCE (Frankfurter), CoinGecko. Franc CFA : parité fixe 1 € = 655,957 F CFA.</p>
-  </footer>
+  </div>
+  </section>
+
+  <section id="panneau-devises" role="tabpanel" aria-labelledby="onglet-devises" hidden>
+    <p class="consigne">Choisissez les devises à afficher et leur ordre. Gardez-en au moins 2.</p>
+    <button id="bouton-tout-ajouter" class="bouton-choix bouton-large" type="button">+ Tout ajouter</button>
+
+    <!-- Les deux listes sont construites par app.js -->
+    <h2 id="titre-affichees" tabindex="-1">Devises affichées</h2>
+    <ul id="liste-affichees" class="liste" aria-labelledby="titre-affichees"></ul>
+    <h2 id="titre-retirees">Devises retirées</h2>
+    <p id="aucune-retiree" class="consigne">Aucune : toutes les devises sont affichées.</p>
+    <ul id="liste-retirees" class="liste" aria-labelledby="titre-retirees"></ul>
+  </section>
+  </main>
 
   <!-- Zone invisible pour les annonces au lecteur d'écran -->
   <div id="annonce" class="visuellement-cache" aria-live="polite" aria-atomic="true"></div>

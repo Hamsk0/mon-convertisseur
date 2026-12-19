@@ -20,6 +20,10 @@ const DELAI_RESEAU = 10 * 1000;
 // Clés de stockage local (localStorage).
 const CLE_TAUX = 'mon-convertisseur.taux.v1';
 const CLE_SAISIE = 'mon-convertisseur.saisie.v1';
+const CLE_DEVISES = 'mon-convertisseur.devises.v1';
+
+// Il faut au moins deux devises pour convertir.
+const MINIMUM_DEVISES = 2;
 
 /* Liste des devises, dans l'ordre d'affichage.
    - libelleAria : utilisé par le lecteur d'écran (« Montant en euros »).
@@ -51,6 +55,9 @@ let horodatage = { classiques: null, cryptos: null };
 // Saisie en cours : devise de départ et texte tapé.
 let saisie = { code: 'EUR', texte: '1' };
 
+// Codes des devises affichées, dans l'ordre choisi par l'utilisateur.
+let affichees = DEVISES.map((d) => d.code);
+
 let actualisationEnCours = false;
 let derniereTentative = 0;
 
@@ -61,6 +68,12 @@ const elDerniereMaj = document.getElementById('derniere-maj');
 const elBouton = document.getElementById('bouton-actualiser');
 const elTexteBouton = document.getElementById('texte-bouton');
 const elAnnonce = document.getElementById('annonce');
+const elAffichees = document.getElementById('liste-affichees');
+const elRetirees = document.getElementById('liste-retirees');
+const elTitreAffichees = document.getElementById('titre-affichees');
+const elAucuneRetiree = document.getElementById('aucune-retiree');
+const elToutAjouter = document.getElementById('bouton-tout-ajouter');
+const ONGLETS = ['convertir', 'devises'];
 
 /* =========================================================================
    Stockage local (toujours protégé par try/catch : le stockage peut être
@@ -96,11 +109,19 @@ function chargerDonneesEnregistrees() {
   taux.EUR = 1;
   taux.XOF = XOF_PAR_EUR;
 
+  const choix = lireStockage(CLE_DEVISES);
+  if (Array.isArray(choix)) {
+    // On ignore les doublons et les codes inconnus.
+    const valides = [...new Set(choix)].filter((code) => deviseDe(code));
+    if (valides.length >= MINIMUM_DEVISES) affichees = valides;
+  }
+
   const donneesSaisie = lireStockage(CLE_SAISIE);
   if (donneesSaisie && DEVISES.some((d) => d.code === donneesSaisie.code) &&
       typeof donneesSaisie.texte === 'string') {
     saisie = { code: donneesSaisie.code, texte: nettoyerSaisie(donneesSaisie.texte) };
   }
+  if (!affichees.includes(saisie.code)) saisie = { code: affichees[0], texte: '1' };
 }
 
 function enregistrerTaux() {
@@ -184,10 +205,19 @@ function estTauxValide(v) {
    Construction de la liste
    ========================================================================= */
 
+/* Drapeau (monnaies) ou logo (cryptos). */
+function creerEmbleme(devise) {
+  const embleme = document.createElement('span');
+  embleme.setAttribute('aria-hidden', 'true');
+  embleme.className = devise.crypto ? 'embleme crypto ' + devise.classeLogo : 'embleme';
+  embleme.textContent = devise.crypto ? devise.logo : devise.drapeau;
+  return embleme;
+}
+
 function construireListe() {
   const fragment = document.createDocumentFragment();
 
-  for (const devise of DEVISES) {
+  for (const devise of affichees.map(deviseDe)) {
     const li = document.createElement('li');
     li.className = 'ligne';
     li.dataset.code = devise.code;
@@ -202,15 +232,7 @@ function construireListe() {
     const entete = document.createElement('span');
     entete.className = 'ligne-entete';
 
-    const embleme = document.createElement('span');
-    embleme.setAttribute('aria-hidden', 'true');
-    if (devise.crypto) {
-      embleme.className = 'embleme crypto ' + devise.classeLogo;
-      embleme.textContent = devise.logo;
-    } else {
-      embleme.className = 'embleme';
-      embleme.textContent = devise.drapeau;
-    }
+    const embleme = creerEmbleme(devise);
 
     const code = document.createElement('span');
     code.className = 'code';
@@ -261,7 +283,7 @@ function construireListe() {
     fragment.append(li);
   }
 
-  elListe.append(fragment);
+  elListe.replaceChildren(fragment);
 }
 
 function champDe(code) {
@@ -331,7 +353,7 @@ function recalculer() {
   const tauxSource = taux[saisie.code];
   const montantEnEur = (montant !== null && estTauxValide(tauxSource)) ? montant / tauxSource : null;
 
-  for (const devise of DEVISES) {
+  for (const devise of affichees.map(deviseDe)) {
     const champ = champDe(devise.code);
     if (devise.code === saisie.code) {
       // Ligne de saisie : on ne touche pas au texte pendant que l'on tape.
@@ -353,6 +375,143 @@ function recalculer() {
       champ.placeholder = '0';
     }
   }
+}
+
+/* =========================================================================
+   Onglets
+   ========================================================================= */
+
+function ouvrirOnglet(nom) {
+  for (const n of ONGLETS) {
+    document.getElementById('onglet-' + n).setAttribute('aria-selected', String(n === nom));
+    document.getElementById('panneau-' + n).hidden = n !== nom;
+  }
+  window.scrollTo(0, 0);
+}
+
+/* =========================================================================
+   Écran « Mes devises » : ajouter, retirer, changer l'ordre
+   ========================================================================= */
+
+function creerBoutonChoix(devise, action, texte, libelle, actif) {
+  const bouton = document.createElement('button');
+  bouton.type = 'button';
+  bouton.className = 'bouton-choix';
+  bouton.id = action + '-' + devise.code;
+  bouton.textContent = texte;
+  bouton.setAttribute('aria-label', libelle + ' ' + devise.nom);
+  if (!actif) bouton.setAttribute('aria-disabled', 'true');
+  bouton.addEventListener('click', () => ACTIONS[action](devise));
+  return bouton;
+}
+
+function creerLigneChoix(devise, boutons) {
+  const li = document.createElement('li');
+  li.className = 'ligne choix';
+  const entete = document.createElement('div');
+  entete.className = 'ligne-entete';
+  const code = document.createElement('span');
+  code.className = 'code';
+  code.textContent = devise.code;
+  entete.append(creerEmbleme(devise), code);
+  const nom = document.createElement('span');
+  nom.className = 'nom';
+  nom.textContent = devise.nom;
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  actions.append(...boutons);
+  li.append(entete, nom, actions);
+  return li;
+}
+
+function construireChoix() {
+  const retirees = DEVISES.filter((d) => !affichees.includes(d.code));
+
+  elTitreAffichees.textContent = `Devises affichées (${affichees.length} sur ${DEVISES.length})`;
+  elAffichees.replaceChildren(...affichees.map(deviseDe).map((d, i) => creerLigneChoix(d, [
+    creerBoutonChoix(d, 'monter', '▲ Monter', 'Monter', i > 0),
+    creerBoutonChoix(d, 'descendre', '▼ Descendre', 'Descendre', i < affichees.length - 1),
+    creerBoutonChoix(d, 'retirer', '✕ Retirer', 'Retirer', affichees.length > MINIMUM_DEVISES),
+  ])));
+  elRetirees.replaceChildren(...retirees.map((d) => creerLigneChoix(d, [
+    creerBoutonChoix(d, 'ajouter', '+ Ajouter', 'Ajouter', true),
+  ])));
+
+  elAucuneRetiree.hidden = retirees.length > 0;
+  if (retirees.length) elToutAjouter.removeAttribute('aria-disabled');
+  else elToutAjouter.setAttribute('aria-disabled', 'true');
+}
+
+/* Applique une nouvelle liste : mémoire, affichage, annonce vocale.
+   idFocus : élément qui reçoit le focus, car les boutons sont recréés. */
+function changerDevises(nouvelleListe, message, idFocus) {
+  if (!nouvelleListe.includes(saisie.code)) {
+    // La devise de saisie est retirée : on repart du montant équivalent
+    // affiché sur la première devise restante.
+    const code = nouvelleListe[0];
+    const champ = champDe(code);
+    const texte = champ ? nettoyerSaisie(champ.value) : '';
+    saisie = { code, texte: texte || '1' };
+    enregistrerSaisie();
+  }
+  affichees = nouvelleListe;
+  ecrireStockage(CLE_DEVISES, affichees);
+
+  construireListe();
+  marquerLigneActive(saisie.code);
+  recalculer();
+  construireChoix();
+
+  const cible = document.getElementById(idFocus);
+  if (cible) cible.focus();
+  annoncer(message);
+}
+
+function deplacer(devise, pas) {
+  const i = affichees.indexOf(devise.code);
+  const j = i + pas;
+  if (j < 0 || j >= affichees.length) {
+    annoncer(`${devise.nom} est déjà en ${pas < 0 ? 'première' : 'dernière'} position.`);
+    return;
+  }
+  const liste = [...affichees];
+  [liste[i], liste[j]] = [liste[j], liste[i]];
+  changerDevises(liste, `${devise.nom} : position ${j + 1} sur ${liste.length}.`,
+    (pas < 0 ? 'monter-' : 'descendre-') + devise.code);
+}
+
+const ACTIONS = {
+  monter: (devise) => deplacer(devise, -1),
+  descendre: (devise) => deplacer(devise, 1),
+  retirer: (devise) => {
+    if (affichees.length <= MINIMUM_DEVISES) {
+      annoncer(`Gardez au moins ${MINIMUM_DEVISES} devises. Ajoutez-en une autre avant de retirer celle-ci.`);
+      return;
+    }
+    const i = affichees.indexOf(devise.code);
+    const liste = affichees.filter((code) => code !== devise.code);
+    const voisine = liste[Math.min(i, liste.length - 1)];
+    changerDevises(liste, `${devise.nom} : retiré de la liste. ${liste.length} devises affichées.`,
+      'retirer-' + voisine);
+  },
+  ajouter: (devise) => {
+    const retirees = DEVISES.filter((d) => !affichees.includes(d.code));
+    const i = retirees.indexOf(devise);
+    const voisine = retirees[i + 1] || retirees[i - 1];
+    const liste = [...affichees, devise.code];
+    changerDevises(liste, `${devise.nom} : ajouté à la fin de la liste. ${liste.length} devises affichées.`,
+      voisine ? 'ajouter-' + voisine.code : 'titre-affichees');
+  },
+};
+
+/* Ajoute à la fin toutes les devises retirées, sans changer l'ordre choisi. */
+function toutAjouter() {
+  const manquantes = DEVISES.map((d) => d.code).filter((code) => !affichees.includes(code));
+  if (!manquantes.length) {
+    annoncer('Toutes les devises sont déjà affichées.');
+    return;
+  }
+  changerDevises([...affichees, ...manquantes], 'Toutes les devises sont affichées.', 'bouton-tout-ajouter');
 }
 
 /* =========================================================================
@@ -567,7 +726,20 @@ function demarrer() {
   construireListe();
   marquerLigneActive(saisie.code);
   recalculer();
+  construireChoix();
   afficherDerniereMaj();
+
+  ONGLETS.forEach((nom, i) => {
+    const onglet = document.getElementById('onglet-' + nom);
+    onglet.addEventListener('click', () => ouvrirOnglet(nom));
+    onglet.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const autre = ONGLETS[1 - i];
+      ouvrirOnglet(autre);
+      document.getElementById('onglet-' + autre).focus();
+    });
+  });
+  elToutAjouter.addEventListener('click', toutAjouter);
 
   elBouton.addEventListener('click', () => {
     if (elBouton.getAttribute('aria-disabled') !== 'true') actualiserTaux();
